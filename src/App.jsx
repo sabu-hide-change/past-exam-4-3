@@ -1,506 +1,518 @@
-// npm install lucide-react recharts
+// npm install lucide-react recharts firebase
 import React, { useState, useEffect } from 'react';
-import { ChevronRight, Home, RotateCcw, CheckCircle, XCircle, BookMarked } from 'lucide-react';
+import { Check, X, Home, ChevronRight, List, AlertCircle, Save } from 'lucide-react';
+import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts';
+import { initializeApp } from "firebase/app";
+import { getFirestore, doc, setDoc, getDoc } from "firebase/firestore";
 
-const QUESTIONS = [
+// --- Firebase Configuration ---
+// ※本番環境で以下のダミー文字列を実際の設定値に書き換えてください。
+const firebaseConfig = {
+  apiKey: "AIzaSyCyo4bAZwqaN2V0g91DehS6mHmjZD5XJTc",
+  authDomain: "sabu-hide-web-app.firebaseapp.com",
+  projectId: "sabu-hide-web-app",
+  storageBucket: "sabu-hide-web-app.firebasestorage.app",
+  messagingSenderId: "145944786114",
+  appId: "1:145944786114:web:0da0c2d87a9e24ca6cf75b",
+  measurementId: "G-XSS72H1ZKV"
+};
+
+// Firebaseの初期化（設定値がない場合はエラーを回避するためtry-catchで囲む）
+let db = null;
+try {
+  const app = initializeApp(firebaseConfig);
+  db = getFirestore(app);
+} catch (error) {
+  console.error("Firebase初期化エラー:", error);
+}
+
+// アプリ固有のID（他の問題集アプリとデータが混ざらないようにするため）
+const APP_ID = "past-exam-4-3";
+
+// --- Quiz Data ---
+const quizData = [
   {
     id: 1,
-    year: '過去問',
-    title: '情報システムの処理形態',
-    type: '最も不適切なものはどれか',
-    question: 'システムに何らかの処理要求を送り終えてから、始めの結果が返ってくるまでの応答時間のことを何というか、次の情報処理システムの処理形態に関する説明として、最も不適切なものはどれか。',
+    title: "情報システムの処理形態",
+    question: "次の情報処理システムの処理形態に関する説明として、最も不適切なものはどれか。",
     options: [
-      { label: 'ア', text: '顧客のスマートフォンから、列車や航空機の座席予約を行えるようにするためには、OLTP（オンライントランザクション処理）が必要である。' },
-      { label: 'イ', text: '全国店舗の現在の売上高・受注高を表示するために必要なのは、リモートバッチ処理である。' },
-      { label: 'ウ', text: '店舗の閉店後に、その日の売上データを集計するのに必要なのはバッチ処理である。' },
-      { label: 'エ', text: '工業用ロボットの自動運転システムや、航空管制システムのように、即座の対応が求められるシステムにはリアルタイム制御処理が必要である。' }
+      "顧客のスマートフォンから、列車や航空機の座席予約を行えるようにするためには、OLTP（オンライントランザクション処理）が必要である。",
+      "全国店舗の現在の売上高・受注高を表示するために必要なのは、リモートバッチ処理である。",
+      "店舗の閉店後に、その日の売上データを集計するのに必要なのはバッチ処理である。",
+      "工業用ロボットの自動運転システムや、航空管制システムのように、即座の対応が求められるシステムにはリアルタイム制御処理が必要である。"
     ],
-    correct: 'イ',
-    explanation: {
-      title: 'ここが重要',
-      content: '本問では情報システムの処理形態について問われています。情報システムの処理形態を、処理のタイミングや応答速度で分類します。',
-      details: [
-        { answer: 'ア（○）', text: '列車や航空機の座席予約では、複数の顧客の予約が重複しないよう、整合性を保つ必要があります。したがってOLTPが必要になります。記述は適切です。' },
-        { answer: 'イ（×）', text: '売上高や受注高は個々の取引ごとに、整合性を保ちながら記録される必要があります。したがってOLTPが必要になります。全国店舗のデータを集計するには通信回線が必要となりますが、バッチ処理では現在の状態を把握することができません。よって、記述は不適切です。' },
-        { answer: 'ウ（○）', text: '1日分のデータを蓄積した後、夜間に売上を算出しています。したがってバッチ処理が必要になります。記述は適切です。' },
-        { answer: 'エ（○）', text: '即座に処理を行い結果を返す必要があるシステムですので、リアルタイム制御処理が必要になります。よって、記述は適切です。' }
-      ]
-    }
+    answerIndex: 1,
+    explanation: `【解答：イ】\n[ここが重要]\n本問では情報システムの処理形態について問われています。\n・バッチ処理：一定期間の処理をまとめて一括で行う。（例：月末集計）リモートバッチ処理は通信回線を用いる方式。\n・OLTP：取引の度にリアルタイムで処理が行われる。整合性が求められるシステムで利用。（例：銀行ATM、座席予約）\n・リアルタイム制御処理：処理要求に即座に結果を返す。（例：自動運転、航空管制）\n\nア ○：座席予約は整合性を保つためOLTPが必要。\nイ ×：現在の売上高をリアルタイムで把握するにはOLTPが必要。バッチ処理では現在の状態を把握できない。\nウ ○：1日分を蓄積後、夜間算出なのでバッチ処理。\nエ ○：即座の対応が求められるためリアルタイム制御処理。`
   },
   {
     id: 2,
-    year: '過去問',
-    title: 'クライアントサーバシステム',
-    type: '最も適切なものはどれか',
-    question: '3階層クライアントサーバシステムに関する説明として、適切なものはどれか。',
+    title: "クライアントサーバシステム",
+    question: "3階層クライアントサーバシステムに関する説明として、適切なものはどれか。",
     options: [
-      { label: 'ア', text: 'ファンクション層では、ユーザからの入力受付機能を提供する。' },
-      { label: 'イ', text: 'プレゼンテーション層では、データの加工処理を行う。' },
-      { label: 'ウ', text: 'プレゼンテーション層、ファンクション層、データベース層は、別々のコンピュータに配置することも、同じコンピュータに配置することも出来る。' },
-      { label: 'エ', text: 'ファンクション層とデータベース層は同じコンピュータに配置する必要がある。' }
+      "ファンクション層では、ユーザからの入力受付機能を提供する。",
+      "プレゼンテーション層では、データの加工処理を行う。",
+      "プレゼンテーション層、ファンクション層、データベース層は、別々のコンピュータに配置することも、同じコンピュータに配置することも出来る。",
+      "ファンクション層とデータベース層は同じコンピュータに配置する必要がある。"
     ],
-    correct: 'ウ',
-    explanation: {
-      title: 'ここが重要',
-      content: '本問ではクライアントサーバシステムについて問われています。情報処理システムの処理形態を、処理の分散で分けると、メインフレームに代表される集中処理と、クライアントサーバシステムに代表される分散処理に分類されます。',
-      details: [
-        { answer: 'ア（×）', text: 'ユーザからの入力受付機能を提供するのはプレゼンテーション層です。代表的な例はWebブラウザです。よって、記述は不適切です。' },
-        { answer: 'イ（×）', text: 'データの加工処理を行うのはファンクション層です。アプリケーションサーバが代表的な例で、アプリケーション層とも呼ばれます。よって、記述は不適切です。' },
-        { answer: 'ウ（○）', text: '3階層システムにおけるプレゼンテーション層、ファンクション層、データベース層は論理的な区分であるため、物理的な配置には制約はありません。1台のコンピュータに配置することも、別々のコンピュータに配置することも可能です。よって、記述は適切です。' },
-        { answer: 'エ（×）', text: 'ウの解説の通り、3つの階層は論理的な区分であるため、物理的な配置には制限はありません。よって、記述は不適切です。' }
-      ]
-    }
+    answerIndex: 2,
+    explanation: `【解答：ウ】\n[ここが重要]\n・プレゼンテーション層：ユーザインターフェースを提供（例：Webブラウザ）\n・ファンクション層（アプリケーション層）：データの加工処理（ビジネスロジック）を行う。\n・データベース層：データベースサーバ。\n3階層は論理的な区分であり、物理的な配置に制限はない。\n\nア ×：入力受付はプレゼンテーション層。\nイ ×：データ加工はファンクション層。\nウ ○：論理的区分なので物理的配置に制約はない。\nエ ×：物理的配置に制限はない。`
   },
   {
     id: 3,
-    year: '過去問',
-    title: 'ネットワークの負荷分散システム',
-    type: '最も適切なものはどれか',
-    question: 'ネットワークの負荷分散システムに関する記述として、最も適切なものはどれか。',
+    title: "ネットワークの負荷分散システム",
+    question: "ネットワークの負荷分散システムに関する記述として、最も適切なものはどれか。",
     options: [
-      { label: 'ア', text: 'ロードバランサの負荷分散方式の１つであるアダプティブ方式とは、事前に設定された割り当て比率に応じて、クライアントからのリクエストを振り分ける方式のことである。' },
-      { label: 'イ', text: 'ロードバランサの負荷分散方式の１つであるラウンドロビン方式は、応答時間が短いサーバにリクエストを振り分ける比率を多くする方式である。' },
-      { label: 'ウ', text: 'ロードバランサは、外部から送られてくるデータや処理要求を、複数のサーバに振り分け、一台あたりの負荷を抑える装置である。' },
-      { label: 'エ', text: 'ロードバランサとは、複数のプロバイダと契約し、インターネット回線の冗長化を行う際に用いられる装置である。' }
+      "ロードバランサの負荷分散方式の１つであるアダプティブ方式とは、事前に設定された割り当て比率に応じて、クライアントからのリクエストを振り分ける方式のことである。",
+      "ロードバランサの負荷分散方式の１つであるラウンドロビン方式は、応答時間が短いサーバにリクエストを振り分ける比率を多くする方式である。",
+      "ロードバランサは、外部から送られてくるデータや処理要求を、複数のサーバに振り分け、一台あたりの負荷を抑える装置である。",
+      "ロードバランサとは、複数のプロバイダと契約し、インターネット回線の冗長化を行う際に用いられる装置である。"
     ],
-    correct: 'ウ',
-    explanation: {
-      title: 'ここが重要',
-      content: '本問では負荷分散システムで使われる装置である、ロードバランサについて問われています。ロードバランサは、外部から送られてくるデータや処理要求を、複数のサーバに振り分け、一台あたりの負荷を抑える装置です。',
-      details: [
-        { answer: 'ア（×）', text: 'アダプティブ方式とは、サーバの変化や状況に合わせて振り分ける方式です。サーバ応答時間、サーバへのコネクション数、サーバ統計値をトータル的に組み合わせて、負荷を分散します。よって、不適切です。' },
-        { answer: 'イ（×）', text: 'ラウンドロビン方式とは、クライアントからのリクエストをサーバに均等に振り分ける方式です。よって、記述は不適切です。' },
-        { answer: 'ウ（○）', text: 'この記述はロードバランサの記述になります。よって、正解となります。' },
-        { answer: 'エ（×）', text: '複数のプロバイダと契約し、インターネット回線の冗長化を行う際に用いられる装置は、マルチホーミングです。よって、記述は不適切です。' }
-      ]
-    }
+    answerIndex: 2,
+    explanation: `【解答：ウ】\n[ここが重要]\nロードバランサは、データや処理要求を複数サーバに振り分け、負荷を抑える装置です。\n・ラウンドロビン：均等に振り分ける\n・アダプティブ：サーバの変化や状況（応答時間、コネクション数など）に合わせて振り分ける\n\nア ×：アダプティブは状況に合わせて振り分ける方式。\nイ ×：ラウンドロビンは均等に振り分ける方式。\nウ ○：ロードバランサの正しい説明。\nエ ×：複数プロバイダで冗長化を行うのはマルチホーミング。`
   },
   {
     id: 4,
-    year: '過去問',
-    title: '情報システムの性能1',
-    type: '語句の組み合わせ',
-    question: 'システムに何らかの処理要求を送り終えてから、始めの結果が返ってくるまでの応答時間のことを（Ａ）という。一方、処理要求の入力を開始してから、全ての処理結果が出力されるまでの時間のことを（Ｂ）という。単位時間あたりに実行される処理件数を（Ｃ）という。例えば、1時間あたりに実行されるトランザクション数などが（Ｃ）に当たる。ベンチマークテストで処理速度を測定する単位の一つである（Ｄ）は、1秒間に実行できる浮動小数点演算の数を表したものである。',
+    title: "情報システムの性能1",
+    question: "情報システムの性能に関する次の文中の空欄Ａ～Ｄに入る語句の組み合わせとして、最も適切なものを下記の解答群から選べ。\nシステムに何らかの処理要求を送り終えてから、始めの結果が返ってくるまでの応答時間のことを（ Ａ ）という。一方、処理要求の入力を開始してから、全ての処理結果が出力されるまでの時間のことを（ Ｂ ）という。\n単位時間あたりに実行される処理件数を（ Ｃ ）という。例えば、1時間あたりに実行されるトランザクション数などが（ Ｃ ）に当たる。\nベンチマークテストで処理速度を測定する単位の一つである（ Ｄ ）は、1秒間に実行できる浮動小数点演算の数を表したものである。",
     options: [
-      { label: 'ア', text: 'Ａ：レスポンスタイム　Ｂ：ターンアラウンドタイム Ｃ：オーバーヘッド　Ｄ：FLOPS' },
-      { label: 'イ', text: 'Ａ：レスポンスタイム　Ｂ：ターンアラウンドタイム Ｃ：スループット　Ｄ：FLOPS' },
-      { label: 'ウ', text: 'Ａ：ターンアラウンドタイム　Ｂ：レスポンスタイム Ｃ：オーバーヘッド　Ｄ：MIPS' },
-      { label: 'エ', text: 'Ａ：ターンアラウンドタイム　Ｂ：レスポンスタイム Ｃ：スループット　Ｄ：MIPS' }
+      "Ａ：レスポンスタイム　Ｂ：ターンアラウンドタイム Ｃ：オーバーヘッド　Ｄ：FLOPS",
+      "Ａ：レスポンスタイム　Ｂ：ターンアラウンドタイム Ｃ：スループット　Ｄ：FLOPS",
+      "Ａ：ターンアラウンドタイム　Ｂ：レスポンスタイム Ｃ：オーバーヘッド　Ｄ：MIPS",
+      "Ａ：ターンアラウンドタイム　Ｂ：レスポンスタイム Ｃ：スループット　Ｄ：MIPS"
     ],
-    correct: 'イ',
-    explanation: {
-      title: 'ここが重要',
-      content: '本問では情報システムの性能に関する基本的な用語について問われています。',
-      details: [
-        { answer: 'Ａ：レスポンスタイム', text: '処理要求を送ってから、始めの結果が返ってくるまでの応答時間です。' },
-        { answer: 'Ｂ：ターンアラウンドタイム', text: '処理要求の入力を開始してから、全ての処理結果が出力されるまでの時間です。' },
-        { answer: 'Ｃ：スループット', text: '単位時間あたりに実行される処理件数を表します。例えば、1時間あたりに実行されるトランザクション数などがスループットの例です。' },
-        { answer: 'Ｄ：FLOPS', text: '（Floating point number Operations Per Second）は、コンピュータの処理速度をあらわす単位の一つで、1秒間に実行できる浮動小数点演算の数を表したものです。' }
-      ]
-    }
+    answerIndex: 1,
+    explanation: `【解答：イ】\n[図解代用]\n入力開始～表示終了全体が「ターンアラウンドタイム」。要求開始～表示開始が「レスポンスタイム」。\n\nＡ：レスポンスタイム（始めの結果が返ってくるまで）\nＢ：ターンアラウンドタイム（全ての処理結果が出力されるまで）\nＣ：スループット（単位時間あたりの処理件数）\nＤ：FLOPS（1秒間に実行できる浮動小数点演算の数。MIPSは1秒間の命令数を100万単位で表す）`
   },
   {
     id: 5,
-    year: '過去問',
-    title: '情報システムの性能2',
-    type: '最も不適切なものはどれか',
-    question: '情報システムの性能に関する説明として、最も不適切なものはどれか。',
+    title: "情報システムの性能2",
+    question: "情報システムの性能に関する説明として、最も不適切なものはどれか。",
     options: [
-      { label: 'ア', text: 'ある処理を行うために、間接的・付加的に必要となる処理やシステムリソースのことをオーバーヘッドという。' },
-      { label: 'イ', text: '1台のコンピュータで同時に複数の処理を並行して行う機能のことをマルチタスクという。マルチタスクでは、例えば、同時に複数のアプリケーションを実行することができる。' },
-      { label: 'ウ', text: 'サイクルタイムとは、繰り返される一連の作業プロセスにおいて、その一周期にかかる時間のことである。' },
-      { label: 'エ', text: 'CPUが記憶装置にデータを書き込み、読み出しを行うのに必要な時間のことをレスポンスタイムという。' }
+      "ある処理を行うために、間接的・付加的に必要となる処理やシステムリソースのことをオーバーヘッドという。",
+      "1台のコンピュータで同時に複数の処理を並行して行う機能のことをマルチタスクという。マルチタスクでは、例えば、同時に複数のアプリケーションを実行することができる。",
+      "サイクルタイムとは、繰り返される一連の作業プロセスにおいて、その一周期にかかる時間のことである。",
+      "CPUが記憶装置にデータを書き込み、読み出しを行うのに必要な時間のことをレスポンスタイムという。"
     ],
-    correct: 'エ',
-    explanation: {
-      title: 'ここが重要',
-      content: '本問では情報システムの性能を表す用語について問われています。',
-      details: [
-        { answer: 'ア（○）', text: 'オーバーヘッドは間接的・追加的な処理を指す場合と、それにより消費されるシステムリソースを指す場合があります。記述は適切です。' },
-        { answer: 'イ（○）', text: 'この記述はマルチタスクのことを示しており、記述は適切です。' },
-        { answer: 'ウ（○）', text: 'この記述はサイクルタイムのことを示しており、記述は適切です。' },
-        { answer: 'エ（×）', text: 'この記述はアクセスタイムのことを示しており、記述は不適切です。レスポンスタイムは、処理要求を送ってから、始めの結果が返ってくるまでの応答時間のことです。' }
-      ]
-    }
+    answerIndex: 3,
+    explanation: `【解答：エ】\nア ○：オーバーヘッドの正しい説明。\nイ ○：マルチタスクの正しい説明。\nウ ○：サイクルタイムの正しい説明。\nエ ×：CPUが記憶装置にアクセスする時間は「アクセスタイム」。レスポンスタイムは処理要求から最初の応答までの時間。`
   },
   {
     id: 6,
-    year: '過去問',
-    title: '通信品質の指標',
-    type: '最も適切なものはどれか',
-    question: '通信品質の指標に関する記述として、最も適切なものはどれか。',
+    title: "情報システムの性能3",
+    question: "通信品質の指標に関する記述として、最も適切なものはどれか。",
     options: [
-      { label: 'ア', text: 'レイテンシとは、単位時間あたりに実行される処理件数のことである。' },
-      { label: 'イ', text: 'レイテンシが小さいと、データの送信と到着に時間がかかるため、スループットが低下する可能性がある。' },
-      { label: 'ウ', text: 'ジッタとは、デジタル信号の品質を示す指標のひとつで、信号を伝送する際に生じる時間軸方向のズレや揺らぎのことである。' },
-      { label: 'エ', text: 'ジッタが大きい環境でPing値を連続で測定すると、Ping値の最大値と最小値の差は小さくなる。' }
+      "レイテンシとは、単位時間あたりに実行される処理件数のことである。",
+      "レイテンシが小さいと、データの送信と到着に時間がかかるため、スループットが低下する可能性がある。",
+      "ジッタとは、デジタル信号の品質を示す指標のひとつで、信号を伝送する際に生じる時間軸方向のズレや揺らぎのことである。",
+      "ジッタが大きい環境でPing値を連続で測定すると、Ping値の最大値と最小値の差は小さくなる。"
     ],
-    correct: 'ウ',
-    explanation: {
-      title: 'ここが重要',
-      content: '本問では通信品質の指標である、レイテンシとジッタについて問われています。',
-      details: [
-        { answer: 'ア（×）', text: '単位時間あたりに実行される処理件数とは、スループットのことです。よって、不適切です。' },
-        { answer: 'イ（×）', text: 'レイテンシが大きいと、データの送信と到着に時間がかかるため、スループットが低下する可能性があります。よって、記述は不適切です。' },
-        { answer: 'ウ（○）', text: 'この記述はジッタの記述になります。よって、正解となります。' },
-        { answer: 'エ（×）', text: 'ジッタとは、Ping値の最大値と最小値の差のことです。よって、ジッタが大きいとは、つまりPing値の最大値と最小値の差が大きくなることを意味します。' }
-      ]
-    }
+    answerIndex: 2,
+    explanation: `【解答：ウ】\n[ここが重要]\n・レイテンシ：通信の遅延時間。\n・ジッタ：時間軸方向のズレや揺らぎ。音声や映像の乱れの原因。\n\nア ×：単位時間あたりの処理件数はスループット。\nイ ×：レイテンシが大きい（遅延が長い）とスループットが低下する。\nウ ○：ジッタの正しい説明。\nエ ×：ジッタが大きいと、Ping値の最大値と最小値の差は「大きく」なる。`
   },
   {
     id: 7,
-    year: '過去問',
-    title: '情報システムの信頼性',
-    type: '最も不適切なものはどれか',
-    question: '情報システムの信頼性に関する説明として、最も不適切なものはどれか。',
+    title: "情報システムの信頼性",
+    question: "情報システムの信頼性に関する説明として、最も不適切なものはどれか。",
     options: [
-      { label: 'ア', text: '信頼性は平均故障間隔（MTBF）という指標で評価される。MTBFは故障を修理して回復してから、次の故障が発生するまでの平均時間を表す。' },
-      { label: 'イ', text: '保守性は平均修理時間（MTTR）という指標で評価される。MTTRは故障が発生した場合に、修理にかかる平均時間を表す。' },
-      { label: 'ウ', text: '可用性は稼働率という指標で評価される。稼働率はシステムの運用時間に占める、稼働時間の割合を表す。' },
-      { label: 'エ', text: 'フェールセーフとは、故障が発生した際に、処理を中断することなく機能を維持するシステム構成を表す。' }
+      "信頼性は平均故障間隔（MTBF）という指標で評価される。MTBFは故障を修理して回復してから、次の故障が発生するまでの平均時間を表す。",
+      "保守性は平均修理時間（MTTR）という指標で評価される。MTTRは故障が発生した場合に、修理にかかる平均時間を表す。",
+      "可用性は稼働率という指標で評価される。稼働率はシステムの運用時間に占める、稼働時間の割合を表す。",
+      "フェールセーフとは、故障が発生した際に、処理を中断することなく機能を維持するシステム構成を表す。"
     ],
-    correct: 'エ',
-    explanation: {
-      title: 'ここが重要',
-      content: '本問では情報システムの信頼性を表す用語について問われています。情報システムの信頼性を評価するときに利用されるRAS、つまりReliability（信頼性）、Availability（可用性）、Serviceability（保守性）について確認します。',
-      details: [
-        { answer: 'ア（○）', text: '信頼性は平均故障間隔（MTBF）で評価されます。MTBF＝稼働時間の合計÷故障回数ですから、選択肢の記述は適切です。' },
-        { answer: 'イ（○）', text: '保守性は平均修理時間（MTTR）で評価されます。MTTR＝修理時間の合計÷故障回数ですから、選択肢の記述は適切です。' },
-        { answer: 'ウ（○）', text: '可用性は稼働率で評価されます。稼働率＝稼働時間の合計÷運用時間ですから、選択肢の記述は適切です。' },
-        { answer: 'エ（×）', text: 'この記述はフェールソフトのことを示しており、記述は不適切です。フェールセーフは、故障や障害が発生した場合にシステムを安全な方向に動作させる設計概念のことです。' }
-      ]
-    }
+    answerIndex: 3,
+    explanation: `【解答：エ】\n・Reliability(信頼性)：MTBF(平均故障間隔)\n・Availability(可用性)：稼働率\n・Serviceability(保守性)：MTTR(平均修理時間)\n\nア ○：MTBFの説明として適切。\nイ ○：MTTRの説明として適切。\nウ ○：稼働率の説明として適切。\nエ ×：処理を中断することなく機能を維持するのは「フェールソフト」。フェールセーフはシステムを「安全な方向」に動作させる設計。`
   },
   {
     id: 8,
-    year: '過去問',
-    title: '信頼性の計算',
-    type: '計算問題',
-    question: 'あるシステムの運用経過が示されている。このシステムの平均故障間隔（MTBF）について最も適切なものを選べ。稼働時間：120時間→故障（修理12時間）→100時間→故障（修理18時間）→140時間→故障（修理10時間）',
+    title: "信頼性の計算",
+    question: "あるシステムの運用経過（稼働120h、修理3h、稼働100h、修理4h、稼働140h、修理2h）がある。このシステムの平均故障間隔（MTBF）について最も適切なものを選べ。",
     options: [
-      { label: 'ア', text: '120時間' },
-      { label: 'イ', text: '123時間' },
-      { label: 'ウ', text: '128時間' },
-      { label: 'エ', text: '130時間' }
+      "120時間",
+      "123時間",
+      "128時間",
+      "130時間"
     ],
-    correct: 'ア',
-    explanation: {
-      title: 'ここが重要',
-      content: '本問では情報システムの信頼性を表すMTBF（Mean Time Between Failure：平均故障間隔）の計算方法について問われています。MTBFは、故障が発生した場合に、故障を修理して回復してから、次の故障が発生するまでの平均時間を表しますので、次の式で求めることができます。MTBF ＝ 稼働時間の合計 ÷ 故障回数',
-      details: [
-        { answer: '計算', text: '稼働時間は120時間、100時間、140時間で合計360時間です。故障は全部で3回発生しています。したがって、MTBF ＝ 360時間÷3回 ＝ 120時間となります。修理時間の長さは、MTBFの計算上は関係ありません。' }
-      ]
-    }
+    answerIndex: 0,
+    explanation: `【解答：ア】\nMTBF ＝ 稼働時間の合計 ÷ 故障回数\n稼働時間の合計 ＝ 120 ＋ 100 ＋ 140 ＝ 360時間\n故障回数 ＝ 3回\nMTBF ＝ 360 ÷ 3 ＝ 120時間`
   },
   {
     id: 9,
-    year: '過去問',
-    title: '可用性の計算',
-    type: '計算問題',
-    question: 'あるシステムの運用経過が示されている。このシステムの稼働率について最も適切なものを選べ。稼働時間：120時間→故障（修理12時間）→100時間→故障（修理18時間）→140時間→故障（修理10時間）',
+    title: "可用性の計算",
+    question: "あるシステムの運用経過（稼働120h、修理12h、稼働100h、修理18h、稼働140h、修理10h）がある。このシステムの稼働率について最も適切なものを選べ。",
     options: [
-      { label: 'ア', text: '75%' },
-      { label: 'イ', text: '80%' },
-      { label: 'ウ', text: '85%' },
-      { label: 'エ', text: '90%' }
+      "75%",
+      "80%",
+      "85%",
+      "90%"
     ],
-    correct: 'エ',
-    explanation: {
-      title: 'ここが重要',
-      content: '本問では情報システムの可用性を表す稼働率の計算方法について問われています。稼働率は、システムの運用時間に占める、稼働時間の割合です。式で表すと、稼働率 ＝ 稼働時間の合計 ÷ 運用時間 となります。',
-      details: [
-        { answer: '計算', text: '稼働時間は、120時間、100時間、140時間で合計360時間です。故障（修理）時間は12時間、18時間、10時間で合計40時間です。運用時間は全ての時間の合計で400時間です。したがって、稼働率 ＝ 稼働時間の合計 ÷ 運用時間 ＝ 360時間 ÷ 400時間 ＝ 90（％）となります。' }
-      ]
-    }
+    answerIndex: 3,
+    explanation: `【解答：エ】\n稼働率 ＝ 稼働時間の合計 ÷ 運用時間\n稼働時間の合計 ＝ 120 ＋ 100 ＋ 140 ＝ 360時間\n修理時間の合計 ＝ 12 ＋ 18 ＋ 10 ＝ 40時間\n運用時間 ＝ 360 ＋ 40 ＝ 400時間\n稼働率 ＝ 360 ÷ 400 ＝ 0.90（90%）`
+  },
+  {
+    id: 10,
+    title: "保守性の計算",
+    question: "あるシステムの運用経過（稼働120h、修理3h、稼働100h、修理4h、稼働140h、修理2h）がある。このシステムの平均修理時間（MTTR）について最も適切なものを選べ。",
+    options: [
+      "1.5時間",
+      "2時間",
+      "3時間",
+      "6時間"
+    ],
+    answerIndex: 2,
+    explanation: `【解答：ウ】\nMTTR ＝ 修理時間の合計 ÷ 故障回数\n修理時間の合計 ＝ 3 ＋ 4 ＋ 2 ＝ 9時間\n故障回数 ＝ 3回\nMTTR ＝ 9 ÷ 3 ＝ 3時間`
+  },
+  {
+    id: 11,
+    title: "直列方式と並列方式の稼働率計算",
+    question: "稼働率が90%のメインサーバと、稼働率が80%のサブサーバがある。この2台のサーバを並列に接続した場合と、直列で接続した場合のそれぞれにおけるシステム全体の稼働率について適切なものを選べ。",
+    options: [
+      "並列方式　72%、直列方式　72%",
+      "並列方式　72%、直列方式　98%",
+      "並列方式　85%、直列方式　80%",
+      "並列方式 98%、直列方式　72%",
+      "並列方式 98%、直列方式　80 %"
+    ],
+    answerIndex: 3,
+    explanation: `【解答：エ】\n・並列方式の稼働率 ＝ 1 － (1 － 0.90) × (1 － 0.80) ＝ 1 － (0.10 × 0.20) ＝ 1 － 0.02 ＝ 0.98 (98%)\n・直列方式の稼働率 ＝ 0.90 × 0.80 ＝ 0.72 (72%)`
+  },
+  {
+    id: 12,
+    title: "情報システムの高信頼化へのアプローチ",
+    question: "情報システムの信頼性を高めるアプローチに関する次の文中の空欄Ａ～Ｄに入る語句の組み合わせとして、最も適切なものを下記の解答群から選べ。\n故障や障害が発生しないよう対処する取り組みを、Ａという。あらかじめ故障を想定して情報システムを設計することが重要となる。\n故障や障害が発生したときも主な機能の動作が続行できるように設計するＢ、システムの被害を最小限にとどめる動作をさせるＣ、処理を中断することなく機能を維持するシステム構成方法をＤという。",
+    options: [
+      "Ａ：フォールトアボイダンス　　 Ｂ：フェールセーフ　Ｃ：フェールソフト　 　　　 Ｄ：フォールトトレランス",
+      "Ａ：フォールトアボイダンス　　 Ｂ：フォールトトレランス　Ｃ：フェールセーフ　 Ｄ：フェールソフト",
+      "Ａ：フェールセーフ　　 Ｂ：フォールトアボイダンス　　Ｃ：フォールトトレランス 　Ｄ：フェールソフト",
+      "Ａ：フェールセーフ 　 　Ｂ：フォールトトレランス　　Ｃ：フェールソフト　 　 Ｄ： フォールトアボイダンス"
+    ],
+    answerIndex: 1,
+    explanation: `【解答：イ】\nＡ：フォールトアボイダンス（事前対策により障害を回避）\nＢ：フォールトトレランス（一部が故障しても動作続行できるよう設計。二重化など）\nＣ：フェールセーフ（被害を最小限に、安全な方向へ動作）\nＤ：フェールソフト（機能低下しても処理を中断せず維持）`
+  },
+  {
+    id: 13,
+    title: "システムとデータの保護1",
+    question: "空欄Ａ～Ｄに入る語句の組み合わせとして、最も適切なものを下記の解答群から選べ。\n（ Ａ ）は、前回フルバックアップからの差分だけをバックアップする。\n（ Ｂ ）は、直前のバックアップとの差分だけをバックアップする。\n（ Ｃ ）は、ハードディスクを2重に持つ構成である。\n（ Ｄ ）は、2つのシステムを用意しておき、普段は待機しておき、障害が発生した場合に待機系に切り替えて運用する。",
+    options: [
+      "Ａ：増分　Ｂ：差分　Ｃ：ミラーリング Ｄ：デュアルシステム",
+      "Ａ：差分　Ｂ：増分　Ｃ：ミラーリング Ｄ：デュプレックスシステム",
+      "Ａ：差分　Ｂ：増分　Ｃ：レプリケーション　Ｄ：デュプレックスシステム",
+      "Ａ：増分　Ｂ：差分　Ｃ：レプリケーション　Ｄ：デュアルシステム"
+    ],
+    answerIndex: 1,
+    explanation: `【解答：イ】\nＡ：差分バックアップ（前回フルバックアップからの差分）\nＢ：増分バックアップ（直前のバックアップからの差分）\nＣ：ミラーリング（HDを2重に持つ）\nＤ：デュプレックスシステム（主系と待機系。デュアルシステムは両方で同じ処理を行う）`
+  },
+  {
+    id: 14,
+    title: "システムとデータの保護2",
+    question: "システムやデータを保護する機能の説明として、最も不適切なものはどれか。",
+    options: [
+      "UPS（無停電電源装置）とは、停電などで電源供給が停止した場合でも、一定時間、電力を供給する装置である。",
+      "クラスタリングとは、独立して動作する物理的に複数のコンピュータを相互に接続し、全体として信頼性の高い、論理的に1台のコンピュータシステムを構築する形態である。",
+      "フェールセーフとは、故障が発生した際に、処理を中断することなく機能を維持するシステム構成方法である。",
+      "RAIDとは複数のハードディスクを構成することにより、ハードディスクの性能や信頼性を向上する技術である。"
+    ],
+    answerIndex: 2,
+    explanation: `【解答：ウ】\nア ○：UPSの正しい説明。\nイ ○：クラスタリングの正しい説明。\nウ ×：処理を中断することなく機能を維持するのは「フェールソフト」。フェールセーフは安全な方向へ動作させること。\nエ ○：RAIDの正しい説明。`
+  },
+  {
+    id: 15,
+    title: "通信速度",
+    question: "2台の端末がスイッチングハブにツイストペアケーブルで接続されている。この2台の端末間では、100MBのファイル転送を1分以内に終わらせたい。2台の端末およびスイッチングハブに必要な規格として、最も適切なものはどれか。",
+    options: [
+      "10BASE-T",
+      "100BASE-TX",
+      "100BASE-FX",
+      "1000BASE-LX"
+    ],
+    answerIndex: 1,
+    explanation: `【解答：イ】\n100MB ＝ 100 × 1024 × 1024 × 8 ＝ 838,860,800ビット\n1分（60秒）以内で転送するための速度 ＝ 838,860,800 ÷ 60 ≒ 13.98Mbps\nしたがって、10Mbps(10BASE-T)では不足し、100Mbps以上必要。\nツイストペアケーブルを使用するため、100BASE-TXが適切。（100BASE-FXや1000BASE-LXは光ファイバ）`
+  },
+  {
+    id: 16,
+    title: "データ送信時間",
+    question: "通信速度64kbpsの専用線で接続された端末間で、1MBのファイルを転送するとき、このデータの送受信にかかるおおよその時間について最も適切なものを選べ。",
+    options: [
+      "16秒",
+      "32秒",
+      "64秒",
+      "131秒"
+    ],
+    answerIndex: 3,
+    explanation: `【解答：エ】\n1MB ＝ 1024 × 1024 × 8ビット ＝ 8,388,608ビット\n通信速度 ＝ 64kbps ＝ 64,000bps\n時間 ＝ 8,388,608 ÷ 64,000 ≒ 131秒\n（※簡易計算として 1MB=8,000,000ビットで割っても 8M ÷ 64k = 125秒 となり一番近いエが選べる）`
+  },
+  {
+    id: 17,
+    title: "LAN接続機器",
+    question: "LAN接続に利用される機器の役割について、次の文中の空欄Ａ～Ｄに入る語句の組み合わせとして、最も適切なものを選べ。\n（ Ａ ）は、全ポートに転送する（物理層）。（ Ｂ ）は、宛先MACアドレスに基づき転送する（データリンク層）。（ Ｃ ）はIPアドレスに基づき異なるネットワークを接続する（ネットワーク層）。（ Ｄ ）はNICに割り当てられた識別番号。",
+    options: [
+      "Ａ：リピータハブ　Ｂ：スイッチングハブＣ：ルータ　Ｄ：MACアドレス",
+      "Ａ：スイッチングハブ　Ｂ：リピータハブＣ：ルータ　Ｄ：MACアドレス",
+      "Ａ：ルータ　Ｂ：スイッチングハブＣ：MACアドレス　Ｄ：リピータハブ",
+      "Ａ：リピータハブ　Ｂ：MACアドレスＣ：スイッチングハブ　Ｄ：ルータ"
+    ],
+    answerIndex: 0,
+    explanation: `【解答：ア】\nＡ：リピータハブ（物理層、全ポート転送）\nＢ：スイッチングハブ（データリンク層、MACアドレス転送）\nＣ：ルータ（ネットワーク層、IPアドレスによるルーティング）\nＤ：MACアドレス（NICの識別番号）`
+  },
+  {
+    id: 18,
+    title: "LAN",
+    question: "PC-A(無線11Mbps)、ブロードバンドルータ(無線/100Mbps有線、IPマスカレード有効)、PC-B(100Mbps有線)で構成されたLANに関する記述として、最も適切なものはどれか。",
+    options: [
+      "PC-A（無線LAN）とPC-B（有線LAN）の間はデータ通信することができない。",
+      "インターネットに接続したいPCには、グローバルIPアドレスを割り当てる必要がある。",
+      "PC-A（無線LAN）からLAN対応プリンタを利用する場合、PC-Aは有線LANに接続しなおす必要がある。",
+      "PC-Aとブロードバンドルータ間の接続がIEEE802.11b（通信速度11Mbps）で接続されている場合、PC-AとPC-B間の通信速度は、最大で11Mbpsとなる。"
+    ],
+    answerIndex: 3,
+    explanation: `【解答：エ】\nア ×：ルータ経由で通信可能。伝送媒体が同じである必要はない。\nイ ×：IPマスカレードが有効なため、LAN内はプライベートIPでよい。\nウ ×：無線LAN経由で有線のプリンタを利用可能。\nエ ○：PC-A側の速度(11Mbps)がボトルネックとなるため、PC-A・PC-B間の最大速度は11Mbpsとなる。`
+  },
+  {
+    id: 19,
+    title: "LAN、ネットワーク",
+    question: "LANやネットワークに関する記述のうち、最も不適切なものはどれか。",
+    options: [
+      "WANは、本社－支店間などの地理的に離れた拠点のLAN同士を接続することである。",
+      "VPNは、社外からインターネットを経由してPCを社内LANに接続する際、通信のセキュリティを確保するために使われる。",
+      "無線LANと有線LANは、同じ事業所内の同一セグメントでは併用することができない。",
+      "IPv6は、IPアドレス空間の枯渇問題を解消するため、IPv4にかわるプロトコルとして設計された。"
+    ],
+    answerIndex: 2,
+    explanation: `【解答：ウ】\nア ○：WANの正しい説明。\nイ ○：VPNの正しい説明。\nウ ×：無線LANルータ等を用いて、無線LANと有線LANを同一セグメントで併用することは可能である。\nエ ○：IPv6(128ビット)の正しい説明。`
+  },
+  {
+    id: 20,
+    title: "無線LAN",
+    question: "無線LANに関する記述として、最も不適切なものはどれか。",
+    options: [
+      "ある事務所にパソコンが3台以上あり、お互いに通信する必要がある場合には、インフラストラクチャーモードを利用しなければならない。",
+      "ブリッジタイプとして設定された無線LANアクセスポイントは、IPルーティングを行うので、IPアドレスが設定されていなければならない。",
+      "事務所内のLANだけでなく、インターネットへも接続する無線LANアクセスポイントは、ルータタイプとして設定される。",
+      "無線LANアクセスポイントと、無線LANを利用する端末やプリンタは、共通のSSIDを設定する。"
+    ],
+    answerIndex: 1,
+    explanation: `【解答：イ】\nア ○：3台以上はアクセスポイントを介するインフラストラクチャーモードが必要（アドホックモードは1対1）。\nイ ×：ブリッジタイプはデータ転送の中継のみで、IPルーティングは行わない。IPアドレスの設定は不要。\nウ ○：ネットワークを接続するためルータタイプに設定。\nエ ○：SSIDは共通にする必要がある。`
+  },
+  {
+    id: 21,
+    title: "無線LAN2",
+    question: "無線通信技術に関する記述として、最も適切なものを選べ。",
+    options: [
+      "無線LAN 規格IEEE802.11acに対応する機器は、2.4 GHz 帯を利用するのでBluetoothを使用する機器から電波干渉を受ける。",
+      "無線LAN 規格IEEE802.11axは、Wi-Fi 6と呼ばれることもある。",
+      "無線LANの電波干渉が発生している場合、使用する周波数帯を変更した場合でも電波干渉の対策にはならない。",
+      "5GHz帯の周波数帯を使った無線LAN通信は通信速度が速く、通信距離が離れても通信が安定しているという特徴がある。"
+    ],
+    answerIndex: 1,
+    explanation: `【解答：イ】\nア ×：IEEE802.11acは5GHz帯を利用する。\nイ ○：IEEE802.11axはWi-Fi 6と呼ばれる。\nウ ×：2.4GHz帯で干渉がある場合、5GHz帯に変更することで干渉を避けられる。\nエ ×：5GHz帯は通信距離が離れたり障害物があると不安定になりやすい。`
   }
 ];
 
+// --- Components ---
+
 export default function App() {
-  const [view, setView] = useState('start'); // start, question, explanation, history
-  const [mode, setMode] = useState(null); // all, incorrect, review
+  const [currentScreen, setCurrentScreen] = useState('login'); // login, home, quiz, result, history
+  const [userId, setUserId] = useState('');
+  const [quizMode, setQuizMode] = useState('all'); // all, incorrect, review
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
-  const [history, setHistory] = useState({});
-  const [reviewFlags, setReviewFlags] = useState({});
+  const [score, setScore] = useState(0);
+  const [userAnswers, setUserAnswers] = useState([]);
+  const [filteredQuizData, setFilteredQuizData] = useState([]);
+  const [showExplanation, setShowExplanation] = useState(false);
   const [selectedAnswer, setSelectedAnswer] = useState(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveMessage, setSaveMessage] = useState('');
 
-  // LocalStorage管理
-  useEffect(() => {
+  // ユーザーの履歴データ
+  const [historyData, setHistoryData] = useState({
+    answers: {}, // { quizId: { isCorrect: boolean } }
+    reviewFlags: {} // { quizId: boolean }
+  });
+
+  // Firestoreからデータを読み込む
+  const loadData = async (id) => {
+    if (!db) return;
+    setIsLoading(true);
     try {
-      const savedHistory = localStorage.getItem('questionHistory');
-      const savedReview = localStorage.getItem('reviewFlags');
-      if (savedHistory) setHistory(JSON.parse(savedHistory));
-      if (savedReview) setReviewFlags(JSON.parse(savedReview));
-    } catch (e) {
-      console.error('LocalStorage読み込みエラー:', e);
-    }
-  }, []);
-
-  const saveHistory = (newHistory) => {
-    try {
-      localStorage.setItem('questionHistory', JSON.stringify(newHistory));
-      console.log('履歴を保存しました:', newHistory);
-    } catch (e) {
-      console.error('LocalStorage保存エラー:', e);
-    }
-  };
-
-  const saveReview = (newReview) => {
-    try {
-      localStorage.setItem('reviewFlags', JSON.stringify(newReview));
-      console.log('要復習フラグを保存しました:', newReview);
-    } catch (e) {
-      console.error('LocalStorage保存エラー:', e);
-    }
-  };
-
-  const getFilteredQuestions = () => {
-    if (mode === 'all') return QUESTIONS;
-    if (mode === 'incorrect') {
-      return QUESTIONS.filter(q => {
-        const h = history[q.id];
-        return h && !h.correct;
-      });
-    }
-    if (mode === 'review') {
-      return QUESTIONS.filter(q => reviewFlags[q.id]);
-    }
-    return [];
-  };
-
-  const handleStartQuiz = (selectedMode) => {
-    setMode(selectedMode);
-    setCurrentQuestionIndex(0);
-    setSelectedAnswer(null);
-    setView('question');
-    console.log('クイズを開始:', selectedMode);
-  };
-
-  const handleAnswerSelect = (optionLabel) => {
-    setSelectedAnswer(optionLabel);
-  };
-
-  const handleSubmitAnswer = () => {
-    if (!selectedAnswer) return;
-    
-    const currentQuestion = getFilteredQuestions()[currentQuestionIndex];
-    const isCorrect = selectedAnswer === currentQuestion.correct;
-    
-    const newHistory = {
-      ...history,
-      [currentQuestion.id]: {
-        answer: selectedAnswer,
-        correct: isCorrect,
-        timestamp: new Date().toISOString()
+      const docRef = doc(db, APP_ID, id);
+      const docSnap = await getDoc(docRef);
+      if (docSnap.exists()) {
+        const data = docSnap.data();
+        setHistoryData({
+          answers: data.answers || {},
+          reviewFlags: data.reviewFlags || {}
+        });
+        console.log("データを読み込みました", data);
+      } else {
+        setHistoryData({ answers: {}, reviewFlags: {} });
+        console.log("新規ユーザーです");
       }
-    };
-    
-    setHistory(newHistory);
-    saveHistory(newHistory);
-    console.log('回答を保存:', currentQuestion.id, isCorrect);
-    
-    setView('explanation');
-  };
-
-  const handleToggleReview = (questionId) => {
-    const newReview = { ...reviewFlags };
-    newReview[questionId] = !newReview[questionId];
-    setReviewFlags(newReview);
-    saveReview(newReview);
-    console.log('要復習フラグを切り替え:', questionId, newReview[questionId]);
-  };
-
-  const handleNextQuestion = () => {
-    const filtered = getFilteredQuestions();
-    if (currentQuestionIndex + 1 < filtered.length) {
-      setCurrentQuestionIndex(currentQuestionIndex + 1);
-      setSelectedAnswer(null);
-      setView('question');
-    } else {
-      setView('start');
-      setMode(null);
+    } catch (error) {
+      console.error("読み込みエラー:", error);
     }
+    setIsLoading(false);
   };
 
-  const handleGoHome = () => {
-    setView('start');
-    setMode(null);
-    setSelectedAnswer(null);
+  // Firestoreへデータを保存する
+  const saveData = async (newData) => {
+    if (!db || !userId) return;
+    setIsSaving(true);
+    try {
+      await setDoc(doc(db, APP_ID, userId), newData, { merge: true });
+      console.log("データを保存しました", newData);
+      setSaveMessage('保存しました');
+      setTimeout(() => setSaveMessage(''), 2000);
+    } catch (error) {
+      console.error("保存エラー:", error);
+      setSaveMessage('保存エラー');
+    }
+    setIsSaving(false);
+  };
+
+  // ログイン処理
+  const handleLogin = () => {
+    if (userId.trim() === '') return;
+    loadData(userId);
+    setCurrentScreen('home');
+  };
+
+  // クイズ開始処理
+  const startQuiz = (mode) => {
+    setQuizMode(mode);
+    let targetData = [];
+    if (mode === 'all') {
+      targetData = [...quizData];
+    } else if (mode === 'incorrect') {
+      targetData = quizData.filter(q => historyData.answers[q.id]?.isCorrect === false);
+    } else if (mode === 'review') {
+      targetData = quizData.filter(q => historyData.reviewFlags[q.id] === true);
+    }
+
+    if (targetData.length === 0) {
+      alert("該当する問題がありません。");
+      return;
+    }
+
+    setFilteredQuizData(targetData);
     setCurrentQuestionIndex(0);
+    setScore(0);
+    setUserAnswers([]);
+    setShowExplanation(false);
+    setSelectedAnswer(null);
+    setCurrentScreen('quiz');
   };
 
-  const handleViewHistory = () => {
-    setView('history');
+  // 解答を選択した時の処理
+  const handleAnswerSelect = (index) => {
+    if (showExplanation) return;
+    setSelectedAnswer(index);
+    const currentQ = filteredQuizData[currentQuestionIndex];
+    const isCorrect = index === currentQ.answerIndex;
+    
+    if (isCorrect) setScore(score + 1);
+
+    const newUserAnswers = [...userAnswers, { questionId: currentQ.id, isCorrect, selected: index }];
+    setUserAnswers(newUserAnswers);
+    setShowExplanation(true);
+
+    // 履歴データを更新して保存
+    const newHistory = { ...historyData };
+    if (!newHistory.answers) newHistory.answers = {};
+    newHistory.answers[currentQ.id] = { isCorrect };
+    setHistoryData(newHistory);
+    saveData(newHistory);
   };
 
-  const handleResetData = () => {
-    if (confirm('すべての履歴と要復習フラグをリセットしてもよろしいですか？')) {
-      const emptyHistory = {};
-      const emptyReview = {};
-      QUESTIONS.forEach(q => {
-        emptyHistory[q.id] = { answer: null, correct: null, timestamp: null };
-        emptyReview[q.id] = false;
-      });
-      setHistory(emptyHistory);
-      setReviewFlags(emptyReview);
-      saveHistory(emptyHistory);
-      saveReview(emptyReview);
-      console.log('データをリセットしました');
+  // 次の問題へ
+  const handleNext = () => {
+    if (currentQuestionIndex < filteredQuizData.length - 1) {
+      setCurrentQuestionIndex(currentQuestionIndex + 1);
+      setShowExplanation(false);
+      setSelectedAnswer(null);
+    } else {
+      setCurrentScreen('result');
     }
   };
 
-  // スタート画面
-  if (view === 'start') {
-    const correctCount = Object.values(history).filter(h => h?.correct).length;
-    const totalCount = Object.values(history).filter(h => h?.answer).length;
-    const reviewCount = Object.values(reviewFlags).filter(r => r).length;
-    const incorrectCount = Object.values(history).filter(h => h?.answer && !h?.correct).length;
+  // 要復習フラグのトグル
+  const toggleReviewFlag = (quizId) => {
+    const newHistory = { ...historyData };
+    if (!newHistory.reviewFlags) newHistory.reviewFlags = {};
+    newHistory.reviewFlags[quizId] = !newHistory.reviewFlags[quizId];
+    setHistoryData(newHistory);
+    saveData(newHistory);
+  };
 
+  // --- Screens ---
+
+  if (currentScreen === 'login') {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 p-4">
-        <div className="max-w-2xl mx-auto">
-          <div className="text-center mb-12 mt-12">
-            <h1 className="text-4xl font-bold text-gray-800 mb-2">スマート問題集</h1>
-            <p className="text-lg text-gray-600">4-3 システム構成とネットワーク</p>
+      <div className="min-h-screen bg-gray-100 flex items-center justify-center p-4">
+        <div className="bg-white p-8 rounded-lg shadow-md w-full max-w-md">
+          <h1 className="text-2xl font-bold text-center mb-6 text-blue-600">システム構成とネットワーク<br/>過去問演習</h1>
+          <div className="mb-4">
+            <label className="block text-sm font-medium text-gray-700 mb-2">合言葉 (ユーザーID)</label>
+            <input
+              type="text"
+              value={userId}
+              onChange={(e) => setUserId(e.target.value)}
+              className="w-full p-3 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+              placeholder="共通の合言葉を入力"
+            />
+            <p className="text-xs text-gray-500 mt-2">PCとスマホで同じ合言葉を入力すると履歴が同期されます。</p>
           </div>
-
-          <div className="grid grid-cols-2 gap-4 mb-8">
-            <div className="bg-white rounded-lg shadow p-6 text-center">
-              <p className="text-gray-600 text-sm">正解数</p>
-              <p className="text-3xl font-bold text-green-600">{correctCount}</p>
-            </div>
-            <div className="bg-white rounded-lg shadow p-6 text-center">
-              <p className="text-gray-600 text-sm">不正解数</p>
-              <p className="text-3xl font-bold text-red-600">{incorrectCount}</p>
-            </div>
-            <div className="bg-white rounded-lg shadow p-6 text-center">
-              <p className="text-gray-600 text-sm">要復習</p>
-              <p className="text-3xl font-bold text-yellow-600">{reviewCount}</p>
-            </div>
-            <div className="bg-white rounded-lg shadow p-6 text-center">
-              <p className="text-gray-600 text-sm">実施済み</p>
-              <p className="text-3xl font-bold text-blue-600">{totalCount}</p>
-            </div>
-          </div>
-
-          <div className="space-y-4 mb-8">
-            <button
-              onClick={() => handleStartQuiz('all')}
-              className="w-full bg-blue-600 text-white py-4 rounded-lg font-bold text-lg hover:bg-blue-700 transition flex items-center justify-between px-6"
-            >
-              <span>すべての問題を出題</span>
-              <ChevronRight className="w-6 h-6" />
-            </button>
-            <button
-              onClick={() => handleStartQuiz('incorrect')}
-              disabled={incorrectCount === 0}
-              className="w-full bg-red-600 text-white py-4 rounded-lg font-bold text-lg hover:bg-red-700 transition flex items-center justify-between px-6 disabled:bg-gray-400 disabled:cursor-not-allowed"
-            >
-              <span>前回不正解の問題のみ ({incorrectCount}問)</span>
-              <ChevronRight className="w-6 h-6" />
-            </button>
-            <button
-              onClick={() => handleStartQuiz('review')}
-              disabled={reviewCount === 0}
-              className="w-full bg-yellow-600 text-white py-4 rounded-lg font-bold text-lg hover:bg-yellow-700 transition flex items-center justify-between px-6 disabled:bg-gray-400 disabled:cursor-not-allowed"
-            >
-              <span>要復習の問題のみ ({reviewCount}問)</span>
-              <ChevronRight className="w-6 h-6" />
-            </button>
-          </div>
-
-          <div className="space-y-2">
-            <button
-              onClick={handleViewHistory}
-              className="w-full bg-indigo-600 text-white py-3 rounded-lg font-bold hover:bg-indigo-700 transition flex items-center justify-between px-6"
-            >
-              <span>履歴を確認</span>
-              <BookMarked className="w-5 h-5" />
-            </button>
-            <button
-              onClick={handleResetData}
-              className="w-full bg-gray-600 text-white py-3 rounded-lg font-bold hover:bg-gray-700 transition"
-            >
-              データをリセット
-            </button>
-          </div>
+          <button
+            onClick={handleLogin}
+            disabled={!userId.trim()}
+            className="w-full bg-blue-600 text-white p-3 rounded-md font-bold hover:bg-blue-700 disabled:bg-gray-400"
+          >
+            学習を始める
+          </button>
         </div>
       </div>
     );
   }
 
-  // 問題出題画面
-  if (view === 'question') {
-    const filtered = getFilteredQuestions();
-    if (filtered.length === 0) {
-      return (
-        <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 p-4 flex items-center justify-center">
-          <div className="text-center">
-            <p className="text-xl text-gray-600 mb-4">該当する問題がありません</p>
-            <button
-              onClick={handleGoHome}
-              className="bg-blue-600 text-white px-6 py-2 rounded-lg font-bold hover:bg-blue-700"
-            >
-              トップに戻る
-            </button>
-          </div>
-        </div>
-      );
-    }
+  if (isLoading) {
+    return <div className="min-h-screen bg-gray-100 flex items-center justify-center"><p className="text-xl font-bold text-gray-600">Loading...</p></div>;
+  }
 
-    const currentQuestion = filtered[currentQuestionIndex];
-    const questionProgress = `${currentQuestionIndex + 1} / ${filtered.length}`;
-
+  if (currentScreen === 'home') {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 p-4">
+      <div className="min-h-screen bg-gray-100 p-4">
         <div className="max-w-2xl mx-auto">
-          <div className="flex items-center justify-between mb-6 mt-6">
-            <button
-              onClick={handleGoHome}
-              className="flex items-center text-blue-600 hover:text-blue-800 font-bold"
-            >
-              <Home className="w-5 h-5 mr-1" />
-              ホーム
-            </button>
-            <span className="text-gray-600 font-bold">{questionProgress}</span>
+          <div className="flex justify-between items-center mb-6">
+            <h1 className="text-xl font-bold text-gray-800">学習メニュー</h1>
+            <span className="text-sm text-gray-500">ID: {userId}</span>
           </div>
 
-          <div className="bg-white rounded-lg shadow-lg p-8 mb-6">
-            <div className="flex items-start justify-between mb-4">
-              <div>
-                <h2 className="text-2xl font-bold text-gray-800">問題 {currentQuestion.id}</h2>
-                <p className="text-sm text-gray-600 mt-1">{currentQuestion.year}</p>
+          <div className="space-y-4">
+            <button onClick={() => startQuiz('all')} className="w-full bg-white p-6 rounded-lg shadow flex items-center justify-between hover:bg-blue-50">
+              <div className="flex items-center">
+                <List className="text-blue-500 mr-4" size={24} />
+                <span className="text-lg font-bold text-gray-800">すべての問題 ({quizData.length}問)</span>
               </div>
-              <span className="bg-blue-100 text-blue-800 px-3 py-1 rounded-full text-sm font-bold">
-                {currentQuestion.type}
-              </span>
-            </div>
+              <ChevronRight className="text-gray-400" />
+            </button>
 
-            <h3 className="text-lg font-bold text-gray-700 mb-4">{currentQuestion.title}</h3>
-            <p className="text-gray-700 mb-8 text-base leading-relaxed">{currentQuestion.question}</p>
+            <button onClick={() => startQuiz('incorrect')} className="w-full bg-white p-6 rounded-lg shadow flex items-center justify-between hover:bg-red-50">
+              <div className="flex items-center">
+                <X className="text-red-500 mr-4" size={24} />
+                <span className="text-lg font-bold text-gray-800">前回不正解の問題のみ</span>
+              </div>
+              <ChevronRight className="text-gray-400" />
+            </button>
 
-            <div className="space-y-3">
-              {currentQuestion.options.map((option, idx) => (
-                <button
-                  key={idx}
-                  onClick={() => handleAnswerSelect(option.label)}
-                  className={`w-full text-left p-4 rounded-lg border-2 transition ${
-                    selectedAnswer === option.label
-                      ? 'bg-blue-100 border-blue-600'
-                      : 'bg-gray-50 border-gray-300 hover:border-blue-400'
-                  }`}
-                >
-                  <span className="font-bold text-gray-800">{option.label}：</span>
-                  <span className="text-gray-700">{option.text}</span>
-                </button>
-              ))}
-            </div>
+            <button onClick={() => startQuiz('review')} className="w-full bg-white p-6 rounded-lg shadow flex items-center justify-between hover:bg-yellow-50">
+              <div className="flex items-center">
+                <AlertCircle className="text-yellow-500 mr-4" size={24} />
+                <span className="text-lg font-bold text-gray-800">要復習の問題のみ</span>
+              </div>
+              <ChevronRight className="text-gray-400" />
+            </button>
 
-            <button
-              onClick={handleSubmitAnswer}
-              disabled={!selectedAnswer}
-              className="w-full mt-8 bg-green-600 text-white py-3 rounded-lg font-bold text-lg hover:bg-green-700 transition disabled:bg-gray-400 disabled:cursor-not-allowed"
-            >
-              回答を送信
+            <button onClick={() => setCurrentScreen('history')} className="w-full bg-gray-800 text-white p-4 rounded-lg shadow flex items-center justify-center font-bold mt-8 hover:bg-gray-700">
+              学習履歴・設定を見る
             </button>
           </div>
         </div>
@@ -508,154 +520,186 @@ export default function App() {
     );
   }
 
-  // 解説画面
-  if (view === 'explanation') {
-    const filtered = getFilteredQuestions();
-    const currentQuestion = filtered[currentQuestionIndex];
-    const questionHistory = history[currentQuestion.id];
-    const isCorrect = questionHistory?.correct;
-    const selectedAnswerOption = currentQuestion.options.find(o => o.label === questionHistory?.answer);
-
+  if (currentScreen === 'quiz') {
+    const currentQ = filteredQuizData[currentQuestionIndex];
     return (
-      <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 p-4">
-        <div className="max-w-2xl mx-auto">
-          <div className="flex items-center justify-between mb-6 mt-6">
-            <button
-              onClick={handleGoHome}
-              className="flex items-center text-blue-600 hover:text-blue-800 font-bold"
-            >
-              <Home className="w-5 h-5 mr-1" />
-              ホーム
-            </button>
-            <span className="text-gray-600 font-bold">{`${currentQuestionIndex + 1} / ${filtered.length}`}</span>
+      <div className="min-h-screen bg-gray-50 p-4 pb-20">
+        <div className="max-w-3xl mx-auto bg-white rounded-lg shadow-md overflow-hidden">
+          {/* Header */}
+          <div className="bg-blue-600 text-white p-4 flex justify-between items-center">
+            <span className="font-bold">問題 {currentQ.id} / {quizData.length}</span>
+            <span className="text-sm">{currentQuestionIndex + 1} / {filteredQuizData.length} 問目</span>
           </div>
 
-          <div className="bg-white rounded-lg shadow-lg p-8 mb-6">
-            <div className="mb-6">
-              {isCorrect ? (
-                <div className="flex items-center text-green-600 mb-4">
-                  <CheckCircle className="w-8 h-8 mr-2" />
-                  <span className="text-2xl font-bold">正解！</span>
-                </div>
-              ) : (
-                <div className="flex items-center text-red-600 mb-4">
-                  <XCircle className="w-8 h-8 mr-2" />
-                  <span className="text-2xl font-bold">不正解</span>
-                </div>
-              )}
+          {/* Question */}
+          <div className="p-6">
+            <h2 className="text-lg font-bold mb-4 whitespace-pre-wrap leading-relaxed">{currentQ.question}</h2>
+            
+            {/* Options */}
+            <div className="space-y-3 mt-6">
+              {currentQ.options.map((option, index) => {
+                let btnClass = "w-full text-left p-4 rounded-lg border-2 transition-all ";
+                if (!showExplanation) {
+                  btnClass += "border-gray-200 hover:border-blue-400 hover:bg-blue-50";
+                } else {
+                  if (index === currentQ.answerIndex) {
+                    btnClass += "border-green-500 bg-green-50";
+                  } else if (index === selectedAnswer) {
+                    btnClass += "border-red-500 bg-red-50";
+                  } else {
+                    btnClass += "border-gray-200 opacity-50";
+                  }
+                }
+
+                return (
+                  <button
+                    key={index}
+                    onClick={() => handleAnswerSelect(index)}
+                    disabled={showExplanation}
+                    className={btnClass}
+                  >
+                    <div className="flex items-start">
+                      <span className="font-bold mr-3">{["ア", "イ", "ウ", "エ"][index]}</span>
+                      <span>{option}</span>
+                      {showExplanation && index === currentQ.answerIndex && <Check className="ml-auto text-green-500 flex-shrink-0" />}
+                      {showExplanation && index === selectedAnswer && index !== currentQ.answerIndex && <X className="ml-auto text-red-500 flex-shrink-0" />}
+                    </div>
+                  </button>
+                );
+              })}
             </div>
+          </div>
 
-            <div className="bg-gray-50 p-6 rounded-lg mb-6">
-              <p className="text-sm text-gray-600 mb-2">あなたの回答：</p>
-              <p className="font-bold text-gray-800 mb-2">{questionHistory?.answer}</p>
-              <p className="text-gray-700">{selectedAnswerOption?.text}</p>
-            </div>
-
-            <div className="bg-yellow-50 p-6 rounded-lg mb-6 border-l-4 border-yellow-500">
-              <p className="text-sm text-gray-600 mb-2">正解：</p>
-              <p className="font-bold text-gray-800">{currentQuestion.correct}</p>
-            </div>
-
-            <div className="mb-8">
-              <h4 className="text-lg font-bold text-gray-800 mb-4 border-b-2 border-blue-600 pb-2">
-                {currentQuestion.explanation.title}
-              </h4>
-              <p className="text-gray-700 mb-6">{currentQuestion.explanation.content}</p>
-
-              <div className="space-y-4">
-                {currentQuestion.explanation.details.map((detail, idx) => (
-                  <div key={idx} className="bg-gray-100 p-4 rounded-lg">
-                    <p className="font-bold text-gray-800 mb-2">{detail.answer}</p>
-                    <p className="text-gray-700">{detail.text}</p>
-                  </div>
-                ))}
+          {/* Explanation */}
+          {showExplanation && (
+            <div className="bg-blue-50 p-6 border-t border-blue-100">
+              <div className="flex justify-between items-center mb-4">
+                <h3 className="text-lg font-bold text-blue-800">解説</h3>
+                <label className="flex items-center space-x-2 cursor-pointer bg-white px-3 py-1 rounded-full border border-gray-300 shadow-sm">
+                  <input 
+                    type="checkbox" 
+                    checked={!!historyData.reviewFlags?.[currentQ.id]} 
+                    onChange={() => toggleReviewFlag(currentQ.id)}
+                    className="w-5 h-5 text-blue-600 rounded focus:ring-blue-500"
+                  />
+                  <span className="text-sm font-medium text-gray-700">要復習にする</span>
+                </label>
+              </div>
+              <div className="text-gray-800 whitespace-pre-wrap leading-relaxed text-sm">
+                {currentQ.explanation}
               </div>
             </div>
+          )}
+        </div>
 
-            <div className="mb-6">
-              <label className="flex items-center cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={reviewFlags[currentQuestion.id] || false}
-                  onChange={() => handleToggleReview(currentQuestion.id)}
-                  className="w-5 h-5 text-yellow-600"
-                />
-                <span className="ml-3 text-gray-700 font-bold">要復習にする</span>
-              </label>
+        {/* Footer Actions */}
+        {showExplanation && (
+          <div className="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 p-4 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.1)]">
+            <div className="max-w-3xl mx-auto flex justify-between items-center">
+              <button onClick={() => setCurrentScreen('home')} className="flex items-center text-gray-600 px-4 py-2 hover:bg-gray-100 rounded">
+                <Home size={20} className="mr-2" /> 中断
+              </button>
+              <div className="text-sm text-gray-500">{saveMessage}</div>
+              <button onClick={handleNext} className="bg-blue-600 text-white px-8 py-3 rounded-lg font-bold flex items-center hover:bg-blue-700">
+                {currentQuestionIndex < filteredQuizData.length - 1 ? '次の問題へ' : '結果を見る'} <ChevronRight size={20} className="ml-2" />
+              </button>
             </div>
-
-            <button
-              onClick={handleNextQuestion}
-              className="w-full bg-blue-600 text-white py-3 rounded-lg font-bold text-lg hover:bg-blue-700 transition flex items-center justify-between px-6"
-            >
-              <span>次の問題へ</span>
-              <ChevronRight className="w-6 h-6" />
-            </button>
           </div>
+        )}
+      </div>
+    );
+  }
+
+  if (currentScreen === 'result') {
+    const accuracy = Math.round((score / filteredQuizData.length) * 100);
+    return (
+      <div className="min-h-screen bg-gray-100 flex items-center justify-center p-4">
+        <div className="bg-white p-8 rounded-lg shadow-md w-full max-w-md text-center">
+          <h2 className="text-2xl font-bold mb-6 text-gray-800">学習完了！</h2>
+          <div className="mb-8">
+            <div className="text-5xl font-bold text-blue-600 mb-2">{score} <span className="text-2xl text-gray-500">/ {filteredQuizData.length}</span></div>
+            <p className="text-gray-600">正答率: {accuracy}%</p>
+          </div>
+          <button
+            onClick={() => setCurrentScreen('home')}
+            className="w-full bg-blue-600 text-white p-3 rounded-md font-bold hover:bg-blue-700 flex justify-center items-center"
+          >
+            <Home className="mr-2" /> ホームに戻る
+          </button>
         </div>
       </div>
     );
   }
 
-  // 履歴表示画面
-  if (view === 'history') {
+  if (currentScreen === 'history') {
+    // 簡易的なチャート用データ
+    const correctCount = Object.values(historyData.answers || {}).filter(a => a.isCorrect).length;
+    const incorrectCount = Object.values(historyData.answers || {}).filter(a => !a.isCorrect).length;
+    const unattemptedCount = quizData.length - (correctCount + incorrectCount);
+    
+    const chartData = [
+      { name: '正解', value: correctCount, fill: '#10B981' },
+      { name: '不正解', value: incorrectCount, fill: '#EF4444' },
+      { name: '未解答', value: unattemptedCount, fill: '#9CA3AF' }
+    ];
+
     return (
-      <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 p-4">
+      <div className="min-h-screen bg-gray-50 p-4">
         <div className="max-w-4xl mx-auto">
-          <div className="flex items-center justify-between mb-6 mt-6">
-            <h1 className="text-3xl font-bold text-gray-800">履歴一覧</h1>
-            <button
-              onClick={handleGoHome}
-              className="flex items-center text-blue-600 hover:text-blue-800 font-bold"
-            >
-              <Home className="w-5 h-5 mr-1" />
-              ホーム
+          <div className="flex items-center mb-6">
+            <button onClick={() => setCurrentScreen('home')} className="mr-4 p-2 bg-white rounded-full shadow hover:bg-gray-100">
+              <Home size={24} className="text-gray-600" />
             </button>
+            <h1 className="text-2xl font-bold text-gray-800">学習履歴</h1>
           </div>
 
-          <div className="bg-white rounded-lg shadow-lg overflow-hidden mb-6">
-            <table className="w-full">
-              <thead className="bg-blue-600 text-white">
-                <tr>
-                  <th className="px-6 py-4 text-left font-bold">問題</th>
-                  <th className="px-6 py-4 text-left font-bold">タイトル</th>
-                  <th className="px-6 py-4 text-left font-bold">回答</th>
-                  <th className="px-6 py-4 text-left font-bold">結果</th>
-                  <th className="px-6 py-4 text-left font-bold">要復習</th>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+            <div className="bg-white p-6 rounded-lg shadow col-span-1 md:col-span-1 flex flex-col justify-center items-center">
+              <h3 className="text-gray-500 mb-2">全体の進捗</h3>
+              <div className="text-4xl font-bold text-blue-600">{correctCount + incorrectCount} <span className="text-xl text-gray-400">/ {quizData.length}</span></div>
+            </div>
+            <div className="bg-white p-6 rounded-lg shadow col-span-1 md:col-span-2 h-64">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={chartData} layout="vertical" margin={{ top: 5, right: 30, left: 20, bottom: 5 }}>
+                  <XAxis type="number" hide />
+                  <YAxis dataKey="name" type="category" width={80} />
+                  <Tooltip />
+                  <Bar dataKey="value" radius={[0, 4, 4, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+
+          <div className="bg-white rounded-lg shadow overflow-hidden">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="bg-gray-100 text-gray-700">
+                  <th className="p-4 border-b">問題番号</th>
+                  <th className="p-4 border-b">ステータス</th>
+                  <th className="p-4 border-b">要復習</th>
                 </tr>
               </thead>
               <tbody>
-                {QUESTIONS.map((question) => {
-                  const h = history[question.id];
-                  const hasAnswer = h?.answer;
-                  const isReview = reviewFlags[question.id];
-
+                {quizData.map(q => {
+                  const ans = historyData.answers?.[q.id];
+                  const isReview = historyData.reviewFlags?.[q.id];
                   return (
-                    <tr key={question.id} className="border-b hover:bg-gray-50">
-                      <td className="px-6 py-4 font-bold text-gray-800">{question.id}</td>
-                      <td className="px-6 py-4 text-gray-700">{question.title}</td>
-                      <td className="px-6 py-4 text-gray-700">{h?.answer || '-'}</td>
-                      <td className="px-6 py-4">
-                        {!hasAnswer ? (
-                          <span className="text-gray-500">-</span>
-                        ) : h.correct ? (
-                          <span className="flex items-center text-green-600 font-bold">
-                            <CheckCircle className="w-5 h-5 mr-1" />
-                            正解
-                          </span>
+                    <tr key={q.id} className="border-b hover:bg-gray-50">
+                      <td className="p-4">問題 {q.id}</td>
+                      <td className="p-4">
+                        {ans ? (
+                          ans.isCorrect ? <span className="text-green-600 font-bold flex items-center"><Check size={16} className="mr-1"/> 正解</span> : <span className="text-red-600 font-bold flex items-center"><X size={16} className="mr-1"/> 不正解</span>
                         ) : (
-                          <span className="flex items-center text-red-600 font-bold">
-                            <XCircle className="w-5 h-5 mr-1" />
-                            不正解
-                          </span>
+                          <span className="text-gray-400">-</span>
                         )}
                       </td>
-                      <td className="px-6 py-4">
-                        {isReview && (
-                          <span className="bg-yellow-100 text-yellow-800 px-3 py-1 rounded-full text-sm font-bold">
-                            要復習
-                          </span>
-                        )}
+                      <td className="p-4">
+                        <input 
+                          type="checkbox" 
+                          checked={!!isReview} 
+                          onChange={() => toggleReviewFlag(q.id)}
+                          className="w-5 h-5 text-blue-600 rounded focus:ring-blue-500 cursor-pointer"
+                        />
                       </td>
                     </tr>
                   );
@@ -664,14 +708,10 @@ export default function App() {
             </table>
           </div>
 
-          <button
-            onClick={handleGoHome}
-            className="w-full bg-blue-600 text-white py-3 rounded-lg font-bold text-lg hover:bg-blue-700 transition"
-          >
-            トップに戻る
-          </button>
         </div>
       </div>
     );
   }
+
+  return null;
 }
